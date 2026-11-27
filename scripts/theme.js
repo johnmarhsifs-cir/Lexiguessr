@@ -1,51 +1,33 @@
 (() => {
   const root = document.documentElement;
-  const darkMedia = window.matchMedia("(prefers-color-scheme: dark)");
+  let savedTheme = null;
+  try {
+    savedTheme = localStorage.getItem("theme");
+  } catch {}
 
-  function getSavedTheme() {
-    try {
-      const saved = localStorage.getItem("theme");
-      return saved === "dark" || saved === "light" ? saved : null;
-    } catch {
-      return null;
-    }
+  if (savedTheme === "dark" || savedTheme === "light") {
+    root.dataset.theme = savedTheme;
+  } else {
+    root.dataset.theme = window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
   }
 
-  function saveTheme(theme) {
-    try {
-      localStorage.setItem("theme", theme);
-    } catch {}
-  }
-
-  function applyTheme(theme) {
-    root.dataset.theme = theme;
+  document.addEventListener("DOMContentLoaded", () => {
     const themeBtn = document.getElementById("theme-toggle");
     if (!themeBtn) return;
-    themeBtn.textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
-  }
 
-  function initToggle() {
-    applyTheme(root.dataset.theme);
-    const themeBtn = document.getElementById("theme-toggle");
-    if (!themeBtn) return;
+    themeBtn.textContent = root.dataset.theme === "dark" ? "Light Mode" : "Dark Mode";
 
     themeBtn.addEventListener("click", () => {
       const nextTheme = root.dataset.theme === "dark" ? "light" : "dark";
-      saveTheme(nextTheme);
-      applyTheme(nextTheme);
+      root.dataset.theme = nextTheme;
+      themeBtn.textContent = nextTheme === "dark" ? "Light Mode" : "Dark Mode";
+      try {
+        localStorage.setItem("theme", nextTheme);
+      } catch {}
     });
-  }
-
-  applyTheme(getSavedTheme() || (darkMedia.matches ? "dark" : "light"));
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initToggle);
-  } else {
-    initToggle();
-  }
-
-  darkMedia.addEventListener("change", (event) => {
-    if (getSavedTheme()) return;
-    applyTheme(event.matches ? "dark" : "light");
   });
 })();
+
+// "Like I care! I'm the fairy who shall soon lord over Gensokyo! I can go anywhere and do anything I want!" -Cirno (HSiFS).

@@ -1,76 +1,50 @@
 import { fetchWords, fetchHints } from "./api.js";
 import { wordbook, saveWord, clearWordbook, renderWordbook } from "./wordbook.js";
 
-const resetBtn = document.getElementById("reset-btn");
-const giveUpBtn = document.getElementById("give-up-btn");
-const hintBtn = document.getElementById("hint-btn");
-const outputMessage = document.getElementById("output-message");
-const difficulty = document.getElementById("difficulty-select");
+const wordbookOpenBtn = document.getElementById("wordbook-open-btn");
 const scoreDisplay = document.getElementById("score-display");
 const streakDisplay = document.getElementById("streak-display");
 const livesDisplay = document.getElementById("lives-display");
+const gameBoard = document.querySelector(".game-board");
 const wordLengthInfo = document.getElementById("word-length-info");
 const guessedInfo = document.getElementById("guessed-info");
-const guessForm = document.getElementById("guess-form");
 const wordDisplay = document.getElementById("word-display");
-const hintBox = document.getElementById("hint-box");
-const hintCounter = document.getElementById("hint-counter");
-const saveWordBtn = document.getElementById("save-word-btn");
-const nextWordBtn = document.getElementById("next-word-btn");
+const difficulty = document.getElementById("difficulty-select");
+const guessForm = document.getElementById("guess-form");
+const guessInput = document.getElementById("guess-input");
 const submitBtn = document.getElementById("submit-btn");
-const wordbookOpenBtn = document.getElementById("wordbook-open-btn");
-const wordbookModal = document.getElementById("wordbook-modal");
-const wordbookClearBtn = document.getElementById("wordbook-clear-btn");
-const wordbookCloseBtn = document.getElementById("wordbook-close-btn");
-const gameBoard = document.querySelector(".game-board");
+const giveUpBtn = document.getElementById("give-up-btn");
+const resetBtn = document.getElementById("reset-btn");
+const outputMessage = document.getElementById("output-message");
+const hintCounter = document.getElementById("hint-counter");
+const hintBox = document.getElementById("hint-box");
+const saveWordBtn = document.getElementById("save-word-btn");
+const hintBtn = document.getElementById("hint-btn");
+const nextWordBtn = document.getElementById("next-word-btn");
 const modal = document.getElementById("game-modal");
 const modalDescription = document.getElementById("modal-description");
 const modalWordReveal = document.getElementById("modal-word-reveal");
 const modalSaveBtn = document.getElementById("modal-save-btn");
 const modalRestartBtn = document.getElementById("modal-restart-btn");
+const wordbookModal = document.getElementById("wordbook-modal");
+const wordbookClearBtn = document.getElementById("wordbook-clear-btn");
+const wordbookCloseBtn = document.getElementById("wordbook-close-btn");
 
 let words = [];
 let currentWordIndex = 0;
 let currentWord = "";
 let revealedLetters = [];
+let missedIndexes = [];
 let guesses = [];
 let hints = [];
 let revealedHints = 0;
 let score = 0;
 let streak = 0;
 let lives = 6;
+let activeDifficulty = difficulty.value;
+let isLoading = false;
 let isWordSolved = false;
 let isGameOver = false;
-let isLoading = false;
-let activeDifficulty = difficulty.value;
-
-function canPlay() {
-  return !isLoading && currentWord !== "" && !isGameOver && !isWordSolved;
-}
-
-function getOpenTiles() {
-  return Array.from(wordDisplay.querySelectorAll("input:not(:disabled)"));
-}
-
-function focusFirstTile() {
-  const firstTile = getOpenTiles()[0];
-  if (firstTile) firstTile.focus();
-}
-
-function moveFocus(currentInput, step) {
-  const openTiles = getOpenTiles();
-  const nextTile = openTiles[openTiles.indexOf(currentInput) + step];
-  if (nextTile) nextTile.focus();
-}
-
-function clearRound() {
-  currentWord = "";
-  revealedLetters = [];
-  guesses = [];
-  hints = [];
-  revealedHints = 0;
-  isWordSolved = false;
-}
 
 function resetGame() {
   score = 0;
@@ -80,11 +54,21 @@ function resetGame() {
   loadWords();
 }
 
+function clearRound() {
+  currentWord = "";
+  revealedLetters = [];
+  missedIndexes = [];
+  guesses = [];
+  hints = [];
+  revealedHints = 0;
+  isWordSolved = false;
+  guessInput.value = "";
+}
+
 async function loadWords() {
   isLoading = true;
   clearRound();
-  buildTiles();
-  outputMessage.textContent = "Loading word...";
+  setMessage("Loading word...");
   updateBoard();
 
   try {
@@ -93,7 +77,7 @@ async function loadWords() {
     await startWord();
   } catch {
     isLoading = false;
-    outputMessage.textContent = "Error fetching words!";
+    setMessage("Error fetching words!", "error");
     updateBoard();
   }
 }
@@ -102,17 +86,16 @@ async function startWord() {
   clearRound();
   currentWord = (words[currentWordIndex] || "").toLowerCase();
   revealedLetters = Array(currentWord.length).fill("");
-  buildTiles();
 
   if (!currentWord) {
     isLoading = false;
-    outputMessage.textContent = "No words available.";
+    setMessage("No words available.", "error");
     updateBoard();
     return;
   }
 
   isLoading = true;
-  outputMessage.textContent = "Loading hints...";
+  setMessage("Loading hints...");
   updateBoard();
 
   try {
@@ -121,72 +104,11 @@ async function startWord() {
     isLoading = false;
   }
 
-  outputMessage.textContent = "Ready!";
+  setMessage("Ready!");
   updateBoard();
   if (!modal.open && !wordbookModal.open) {
-    focusFirstTile();
+    guessInput.focus();
   }
-}
-
-function endGame(message) {
-  isGameOver = true;
-  streak = 0;
-  revealedLetters = currentWord.split("");
-  outputMessage.textContent = message;
-  modalDescription.textContent = message;
-  modalWordReveal.textContent = currentWord;
-  updateBoard();
-  modal.showModal();
-}
-
-function buildTiles() {
-  wordDisplay.innerHTML = "";
-  for (let i = 0; i < currentWord.length; i++) {
-    const input = document.createElement("input");
-    input.type = "text";
-    input.className = "letter-tile empty";
-    input.maxLength = 1;
-    input.autocomplete = "off";
-    input.spellcheck = false;
-    input.inputMode = "text";
-    input.pattern = "[A-Za-z]";
-    input.setAttribute("autocapitalize", "off");
-    wordDisplay.appendChild(input);
-  }
-}
-
-function updateTiles(disabled) {
-  const inputs = wordDisplay.querySelectorAll("input");
-  for (let i = 0; i < inputs.length; i++) {
-    const input = inputs[i];
-    const letter = revealedLetters[i];
-    if (letter) {
-      input.value = letter;
-      input.classList.remove("empty");
-      input.disabled = true;
-    } else {
-      input.disabled = disabled;
-    }
-  }
-}
-
-function renderHints() {
-  if (isLoading) {
-    hintBox.hidden = false;
-    hintCounter.textContent = "Loading...";
-    hintBox.innerHTML = `<p class="hint-loading">Loading hints...</p>`;
-    return;
-  }
-
-  const visibleHints = hints.slice(0, revealedHints + 1);
-  hintBox.hidden = visibleHints.length === 0;
-  hintCounter.textContent = `${visibleHints.length} / ${hints.length || 10}`;
-
-  let html = "";
-  for (const hint of visibleHints) {
-    html += `<div class="hint-item"><span class="hint-badge">${hint.category}</span><span class="hint-text">${hint.text}</span></div>`;
-  }
-  hintBox.innerHTML = html;
 }
 
 function updateBoard() {
@@ -213,7 +135,7 @@ function updateBoard() {
   wordDisplay.setAttribute("aria-busy", String(isLoading));
   hintBox.setAttribute("aria-busy", String(isLoading));
 
-  updateTiles(disabled);
+  renderWord();
   renderHints();
 
   const isSaved = wordbook.some((item) => item.word === currentWord);
@@ -229,9 +151,54 @@ function updateBoard() {
   modalSaveBtn.disabled = saveDisabled;
   modalSaveBtn.textContent = saveLabel;
 
+  guessInput.disabled = disabled;
   submitBtn.disabled = disabled;
   hintBtn.disabled = disabled;
   giveUpBtn.disabled = disabled;
+}
+
+function renderWord() {
+  wordDisplay.innerHTML = "";
+  wordDisplay.classList.toggle("compact", currentWord.length >= 8);
+  for (let i = 0; i < currentWord.length; i++) {
+    const tile = document.createElement("span");
+    const letter = revealedLetters[i];
+    if (letter) {
+      tile.className = missedIndexes.includes(i) ? "letter-tile missed" : "letter-tile";
+      tile.textContent = letter;
+    } else {
+      tile.className = "letter-tile empty";
+    }
+    wordDisplay.appendChild(tile);
+  }
+}
+
+function renderHints() {
+  if (isLoading) {
+    hintBox.hidden = false;
+    hintCounter.textContent = "Loading...";
+    hintBox.innerHTML = `<p class="hint-loading">Loading hints...</p>`;
+    return;
+  }
+
+  const visibleHints = hints.slice(0, revealedHints + 1);
+  hintBox.hidden = visibleHints.length === 0;
+  hintCounter.textContent = hints.length ? `${visibleHints.length} / ${hints.length}` : "";
+
+  let html = "";
+  for (const hint of visibleHints) {
+    html += `<div class="hint-item"><span class="hint-badge">${hint.category}</span><span class="hint-text">${hint.text}</span></div>`;
+  }
+  hintBox.innerHTML = html;
+}
+
+function setMessage(text, type = "") {
+  outputMessage.textContent = text;
+  outputMessage.className = type ? `output-message ${type}` : "output-message";
+}
+
+function canPlay() {
+  return !isLoading && currentWord !== "" && !isGameOver && !isWordSolved;
 }
 
 function revealLetter(char) {
@@ -249,40 +216,26 @@ function handleGuess(event) {
   event.preventDefault();
   if (!canPlay()) return;
 
-  const allTiles = wordDisplay.querySelectorAll("input");
-  const openTiles = getOpenTiles();
-  const typedLetters = [];
+  const guess = guessInput.value.trim().toLowerCase();
+  guessInput.value = "";
 
-  for (const input of openTiles) {
-    const char = input.value.trim().toLowerCase();
-    if (/^[a-z]$/.test(char)) {
-      typedLetters.push(char);
-    }
-  }
+  if (!guess) return;
 
-  if (typedLetters.length === 0) return;
-
-  if (typedLetters.length > 1 && typedLetters.length < openTiles.length) {
-    outputMessage.textContent = "Guess one letter, or fill every tile to guess the word.";
+  if (!/^[a-z]+$/.test(guess)) {
+    setMessage("Enter letters A to Z only.", "error");
+    guessInput.focus();
     return;
   }
 
-  let guess = "";
-  if (typedLetters.length === 1) {
-    guess = typedLetters[0];
-  } else {
-    for (const input of allTiles) {
-      guess += input.value.trim().toLowerCase();
-    }
-  }
-
-  for (const input of openTiles) {
-    input.value = "";
+  if (guess.length > 1 && guess.length !== currentWord.length) {
+    setMessage(`Guess 1 letter or the full ${currentWord.length}-letter word.`, "error");
+    guessInput.focus();
+    return;
   }
 
   if (guesses.includes(guess)) {
-    outputMessage.textContent = `You already guessed "${guess.toUpperCase()}".`;
-    focusFirstTile();
+    setMessage(`You already guessed "${guess.toUpperCase()}".`, "error");
+    guessInput.focus();
     return;
   }
 
@@ -300,7 +253,7 @@ function handleGuess(event) {
     score += Math.max(0, 10 - revealedHints);
     streak += 1;
     isWordSolved = true;
-    outputMessage.textContent = "Correct! Save this word or continue to the next one.";
+    setMessage("Correct! Save this word or continue to the next one.", "success");
     gameBoard.classList.add("correct-flash");
     setTimeout(() => gameBoard.classList.remove("correct-flash"), 650);
     updateBoard();
@@ -309,9 +262,9 @@ function handleGuess(event) {
   }
 
   if (isCorrect) {
-    outputMessage.textContent = "Good guess!";
+    setMessage("Good guess!", "success");
     updateBoard();
-    focusFirstTile();
+    guessInput.focus();
     return;
   }
 
@@ -323,36 +276,31 @@ function handleGuess(event) {
     return;
   }
 
-  outputMessage.textContent = "Wrong guess!";
+  setMessage("Wrong guess!", "error");
   updateBoard();
-  focusFirstTile();
+  guessInput.focus();
+}
+
+function endGame(message) {
+  isGameOver = true;
+  streak = 0;
+  missedIndexes = [];
+  for (let i = 0; i < currentWord.length; i++) {
+    if (!revealedLetters[i]) missedIndexes.push(i);
+  }
+  revealedLetters = currentWord.split("");
+  setMessage(message, "error");
+  modalDescription.textContent = message;
+  modalWordReveal.textContent = currentWord;
+  updateBoard();
+  modal.showModal();
 }
 
 function handleSaveWord() {
   saveWord(currentWord, hints);
-  outputMessage.textContent = `Saved "${currentWord}" to your wordbook.`;
+  setMessage(`Saved "${currentWord}" to your wordbook.`, "success");
   updateBoard();
 }
-
-wordDisplay.addEventListener("input", (event) => {
-  event.target.value = event.target.value.replace(/[^a-z]/gi, "");
-  if (event.target.value) moveFocus(event.target, 1);
-});
-
-wordDisplay.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    guessForm.requestSubmit();
-  } else if (event.key === "ArrowLeft") {
-    event.preventDefault();
-    moveFocus(event.target, -1);
-  } else if (event.key === "ArrowRight") {
-    event.preventDefault();
-    moveFocus(event.target, 1);
-  } else if (event.key === "Backspace" && !event.target.value) {
-    moveFocus(event.target, -1);
-  }
-});
 
 guessForm.addEventListener("submit", handleGuess);
 
@@ -360,26 +308,23 @@ hintBtn.addEventListener("click", () => {
   if (!canPlay() || hints.length === 0) return;
 
   if (revealedHints >= hints.length - 1) {
-    outputMessage.textContent = "All hints revealed!";
+    setMessage("All hints revealed!");
     return;
   }
 
   revealedHints += 1;
-  outputMessage.textContent = "";
+  setMessage("");
   updateBoard();
+  hintBox.scrollTop = hintBox.scrollHeight;
 });
 
 giveUpBtn.addEventListener("click", () => {
   if (!canPlay()) return;
+  if (!confirm("Give up on this word? Your streak will reset.")) return;
   endGame("You gave up.");
 });
 
 resetBtn.addEventListener("click", resetGame);
-
-modalRestartBtn.addEventListener("click", () => {
-  modal.close();
-  resetGame();
-});
 
 difficulty.addEventListener("change", () => {
   const hasProgress = !isGameOver && (score > 0 || guesses.length > 0);
@@ -395,7 +340,6 @@ difficulty.addEventListener("change", () => {
 });
 
 saveWordBtn.addEventListener("click", handleSaveWord);
-modalSaveBtn.addEventListener("click", handleSaveWord);
 
 nextWordBtn.addEventListener("click", () => {
   currentWordIndex += 1;
@@ -406,18 +350,25 @@ nextWordBtn.addEventListener("click", () => {
   }
 });
 
+modalSaveBtn.addEventListener("click", handleSaveWord);
+
+modalRestartBtn.addEventListener("click", () => {
+  modal.close();
+  resetGame();
+});
+
 wordbookOpenBtn.addEventListener("click", () => {
   renderWordbook();
   wordbookModal.showModal();
 });
-
-wordbookCloseBtn.addEventListener("click", () => wordbookModal.close());
 
 wordbookClearBtn.addEventListener("click", () => {
   if (!wordbook.length || !confirm("Clear all saved words?")) return;
   clearWordbook();
   updateBoard();
 });
+
+wordbookCloseBtn.addEventListener("click", () => wordbookModal.close());
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "9") return;
@@ -436,3 +387,5 @@ document.addEventListener("keydown", (event) => {
 });
 
 resetGame();
+
+// "Like I care! I'm the fairy who shall soon lord over Gensokyo! I can go anywhere and do anything I want!" -Cirno (HSiFS).

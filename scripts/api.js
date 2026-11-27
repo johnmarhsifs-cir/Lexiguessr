@@ -35,61 +35,50 @@ export async function fetchHints(word) {
 }
 
 function buildHints(word, dictEntry, thesEntry) {
+  const hints = [];
   const vowels = word.replace(/[^aeiou]/gi, "").length;
   const consonants = word.length - vowels;
-  const syllables = dictEntry?.hwi?.hw ? dictEntry.hwi.hw.split("*").length : 1;
-  const isPlural =
-    word.endsWith("s") && !word.endsWith("ss") && !word.endsWith("us") && !word.endsWith("is");
 
-  return [
-    {
-      category: "Definition",
-      text: dictEntry?.shortdef?.[0] || thesEntry?.shortdef?.[0] || "No definition available",
-    },
-    {
-      category: "Part of Speech",
-      text: dictEntry?.fl || thesEntry?.fl || "Unknown",
-    },
-    {
-      category: "Syllables",
-      text: `${syllables} syllable(s)`,
-    },
-    {
-      category: "Vowels & Consonants",
-      text: `${vowels} vowel(s), ${consonants} consonant(s)`,
-    },
-    {
-      category: "Plurality",
-      text: isPlural ? "Plural form" : "Singular form",
-    },
-    {
-      category: "Tense / Form",
-      text: getWordForm(word),
-    },
-    {
-      category: "Antonyms",
-      text: thesEntry?.meta?.ants?.flat().slice(0, 5).join(", ") || "None available",
-    },
-    {
-      category: "Secondary Definition",
-      text: dictEntry?.shortdef?.[1] || thesEntry?.shortdef?.[0] || "None available",
-    },
-    {
-      category: "Synonyms",
-      text: thesEntry?.meta?.syns?.flat().slice(0, 5).join(", ") || "None available",
-    },
-    {
-      category: "First & Last Letter",
-      text: `Starts with "${word[0].toUpperCase()}", ends with "${word[word.length - 1].toUpperCase()}"`,
-    },
-  ];
+  hints.push({
+    category: "Definition",
+    text: dictEntry?.shortdef?.[0] || thesEntry?.shortdef?.[0] || "No definition available",
+  });
+
+  const partOfSpeech = dictEntry?.fl || thesEntry?.fl;
+  if (partOfSpeech) {
+    hints.push({ category: "Part of Speech", text: partOfSpeech });
+  }
+
+  if (dictEntry?.hwi?.hw) {
+    const syllables = dictEntry.hwi.hw.split("*").length;
+    hints.push({ category: "Syllables", text: `${syllables} syllable(s)` });
+  }
+
+  hints.push({
+    category: "Vowels & Consonants",
+    text: `${vowels} vowel(s), ${consonants} consonant(s)`,
+  });
+
+  if (dictEntry?.shortdef?.[1]) {
+    hints.push({ category: "Secondary Definition", text: dictEntry.shortdef[1] });
+  }
+
+  const synonyms = thesEntry?.meta?.syns?.flat().slice(0, 5).join(", ");
+  if (synonyms) {
+    hints.push({ category: "Synonyms", text: synonyms });
+  }
+
+  const antonyms = thesEntry?.meta?.ants?.flat().slice(0, 5).join(", ");
+  if (antonyms) {
+    hints.push({ category: "Antonyms", text: antonyms });
+  }
+
+  hints.push({
+    category: "First & Last Letter",
+    text: `Starts with "${word[0].toUpperCase()}", ends with "${word[word.length - 1].toUpperCase()}"`,
+  });
+
+  return hints;
 }
 
-function getWordForm(word) {
-  if (word.endsWith("ed")) return "Past tense";
-  if (word.endsWith("ing")) return "Present participle / continuous";
-  if (word.endsWith("ly")) return "Adverbial form";
-  if (word.endsWith("est")) return "Superlative form";
-  if (word.endsWith("er")) return "Comparative form";
-  return "Present / Base form";
-}
+// "Like I care! I'm the fairy who shall soon lord over Gensokyo! I can go anywhere and do anything I want!" -Cirno (HSiFS).
