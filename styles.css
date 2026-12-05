@@ -525,6 +525,8 @@ body {
 
 .hints-panel {
   gap: 0.75rem;
+  height: 0;
+  min-height: 100%;
 }
 
 .hints-header {
@@ -552,7 +554,6 @@ body {
   overflow-y: auto;
   flex: 1;
   min-height: 0;
-  max-height: 360px;
   padding-right: 0.25rem;
 }
 
@@ -877,6 +878,8 @@ body {
 
   .hints-panel {
     order: -1;
+    height: auto;
+    min-height: 0;
   }
 
   .hint-box {
